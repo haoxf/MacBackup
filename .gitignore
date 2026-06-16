@@ -1,0 +1,6 @@
+config/backup_config.sh
+config/backup_config.sh.new
+**/.macbackup-root
+__pycache__/
+*.pyc
+.DS_Store
