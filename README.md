@@ -108,7 +108,8 @@ With `EXCLUDE_DEV_ARTIFACTS=1` (default), backup skips reproducible folders such
 Paths are **relative to `TARGET_HOME`** (defaults to `$HOME`), so usernames are never hard-coded:
 
 ```bash
-USER_RELATIVE_PATHS=( "Documents" ".zshrc" "GoProjects" )
+USER_RELATIVE_PATHS=( "Documents" "Downloads" ".zshrc" )
+USER_DISCOVERY_EXCLUDES=( ".Trash" ".cache" "Library" )
 APPS=( "/Applications/Cursor.app" )
 BACKUP_PARENT=""              # empty = auto-detect external volume; or e.g. /Volumes/MyDisk
 BACKUP_NAME_PREFIX="MAC_BACKUP"

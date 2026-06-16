@@ -8,12 +8,22 @@
 # 恢复/备份时展开路径用的主目录，默认 $HOME。测试或特殊场景可用环境变量 TARGET_HOME 覆盖。
 TARGET_HOME="${TARGET_HOME:-$HOME}"
 
-# 用户主目录下的文件与文件夹（含开发工程根目录如 GoProjects）。backup-data 会逐项 rsync。
+# 用户主目录下的目录（按排除名单过滤后自动发现）与常见 dotfiles。backup-data 会逐项 rsync。
 USER_RELATIVE_PATHS=(
   "Documents"
   "Desktop"
+  "Downloads"
   ".ssh"
   ".zshrc"
+)
+
+# init 扫描 USER_RELATIVE_PATHS 时排除的一级目录名。
+# 可按需增删；下次 init 会复用该列表。
+USER_DISCOVERY_EXCLUDES=(
+  ".Trash"
+  ".cache"
+  ".local/share/Trash"
+  "Library"
 )
 
 # ~/Library 下系统级用户数据（偏好设置、字体、启动项等）。

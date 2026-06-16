@@ -17,8 +17,10 @@ class MacBackupConfigTests(unittest.TestCase):
         self.home = self.temp_dir / "home"
         self.home.mkdir()
         (self.home / "Documents").mkdir()
+        (self.home / "Downloads").mkdir()
+        (self.home / "RandomWork").mkdir()
+        (self.home / ".Trash").mkdir()
         (self.home / ".zshrc").write_text("export PATH=1\n")
-        (self.home / "GoProjects").mkdir()
         (self.home / "Library/Preferences").mkdir(parents=True)
 
     def tearDown(self):
@@ -42,7 +44,10 @@ class MacBackupConfigTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         text = output.read_text()
         self.assertIn('"Documents"', text)
-        self.assertIn('"GoProjects"', text)
+        self.assertIn('"Downloads"', text)
+        self.assertIn('"RandomWork"', text)
+        self.assertNotIn('USER_RELATIVE_PATHS=(\n  ".Trash"', text)
+        self.assertIn("USER_DISCOVERY_EXCLUDES=(", text)
         self.assertIn("EXCLUDE_DEV_ARTIFACTS=1", text)
         self.assertNotIn("DEV_PROJECT_ROOTS", text)
         self.assertNotIn("/Users/", text)

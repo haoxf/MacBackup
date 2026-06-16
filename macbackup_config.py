@@ -11,8 +11,14 @@ from datetime import datetime
 from pathlib import Path
 
 
-KNOWN_USER_DIRS = ("Documents", "Desktop", "Pictures", "Music", "Movies", "bin")
-KNOWN_DEV_ROOTS = ("GoProjects", "XCodeProjects", "CLionProjects", "HBuilderProjects")
+USER_DIR_EXCLUDE_NAMES = frozenset(
+    {
+        ".Trash",
+        ".cache",
+        ".local/share/Trash",
+        "Library",
+    }
+)
 KNOWN_DOTFILES = (
     ".ssh",
     ".gitconfig",
@@ -147,16 +153,22 @@ def parse_bash_array_lines(text: str, name: str) -> list[str]:
 
 
 def discover_user_relative_paths(home: Path) -> list[str]:
+    return discover_user_relative_paths_with_excludes(home, USER_DIR_EXCLUDE_NAMES)
+
+
+def discover_user_relative_paths_with_excludes(home: Path, excludes: set[str] | frozenset[str]) -> list[str]:
     paths: list[str] = []
-    for name in KNOWN_USER_DIRS:
-        if (home / name).exists():
-            paths.append(name)
-    for name in KNOWN_DEV_ROOTS:
-        if (home / name).is_dir():
-            paths.append(name)
+    for child in sorted(home.iterdir()):
+        if not child.is_dir():
+            continue
+        name = child.name
+        if name in excludes:
+            continue
+        paths.append(name)
     for name in KNOWN_DOTFILES:
         if (home / name).exists():
-            paths.append(name)
+            if name not in paths:
+                paths.append(name)
     return paths
 
 
@@ -208,8 +220,12 @@ CONFIG_COMMENTS = {
         "# 恢复/备份时展开路径用的主目录，默认 $HOME。测试或特殊场景可用环境变量 TARGET_HOME 覆盖。"
     ),
     "user_relative_paths": (
-        "# 用户主目录下的文件与文件夹（含开发工程根目录如 GoProjects）。\n"
+        "# 用户主目录下的目录（按排除名单过滤后自动发现）与常见 dotfiles。\n"
         "# backup-data 会逐项 rsync。"
+    ),
+    "user_discovery_excludes": (
+        "# init 扫描 USER_RELATIVE_PATHS 时排除的一级目录名。\n"
+        "# 可按需增删；下次 init 会复用该列表。"
     ),
     "library_relative_paths": (
         "# ~/Library 下系统级用户数据（偏好设置、字体、启动项等）。"
@@ -237,8 +253,13 @@ CONFIG_COMMENTS = {
 }
 
 
-def render_config(home: Path) -> str:
-    user_paths = discover_user_relative_paths(home)
+def render_config(home: Path, user_discovery_excludes: list[str] | None = None) -> str:
+    effective_excludes = (
+        set(user_discovery_excludes)
+        if user_discovery_excludes is not None
+        else set(USER_DIR_EXCLUDE_NAMES)
+    )
+    user_paths = discover_user_relative_paths_with_excludes(home, effective_excludes)
     library_paths = discover_library_relative_paths(home)
     app_support_paths = discover_app_support_paths(home)
     apps = discover_apps()
@@ -261,6 +282,9 @@ def render_config(home: Path) -> str:
         "",
         CONFIG_COMMENTS["user_relative_paths"],
         render_array("USER_RELATIVE_PATHS", user_paths),
+        "",
+        CONFIG_COMMENTS["user_discovery_excludes"],
+        render_array("USER_DISCOVERY_EXCLUDES", sorted(effective_excludes)),
         "",
         CONFIG_COMMENTS["library_relative_paths"],
         render_array("LIBRARY_RELATIVE_PATHS", library_paths),
@@ -297,6 +321,7 @@ def validate_config_text(text: str) -> list[str]:
     errors: list[str] = []
     required_arrays = (
         "USER_RELATIVE_PATHS",
+        "USER_DISCOVERY_EXCLUDES",
         "LIBRARY_RELATIVE_PATHS",
         "APP_SUPPORT_RELATIVE_PATHS",
         "APPS",
@@ -314,12 +339,20 @@ def validate_config_text(text: str) -> list[str]:
 def cmd_init(args: argparse.Namespace) -> int:
     home = target_home()
     output = Path(args.output).expanduser()
+    user_discovery_excludes: list[str] | None = None
+    if output.exists():
+        try:
+            user_discovery_excludes = parse_bash_array_lines(
+                output.read_text(), "USER_DISCOVERY_EXCLUDES"
+            )
+        except OSError:
+            user_discovery_excludes = None
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists() and not args.force:
         alt = output.with_suffix(output.suffix + ".new")
         output = alt
         print(f"Config exists; writing to {output}", file=sys.stderr)
-    output.write_text(render_config(home))
+    output.write_text(render_config(home, user_discovery_excludes=user_discovery_excludes))
     print(f"Wrote config for {home} -> {output}")
     return 0
 
