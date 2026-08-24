@@ -4,3 +4,5 @@ config/backup_config.sh.new
 __pycache__/
 *.pyc
 .DS_Store
+.cursor/rules/nr-*.mdc
+.agent-rules.lock.json
